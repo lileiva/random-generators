@@ -1,14 +1,14 @@
 # Random Generators Chrome Extension
 
-A Chrome extension that generates random UUID V4 and Chilean RUTs (Rol Único Tributario) with a beautiful, modern interface.
+A Chrome extension that generates random UUID V4, Chilean RUTs (Rol Único Tributario), and digital signatures with a beautiful, modern interface.
 
 ## Features
 
-- **UUID V4 Generator**: Generate random UUID V4 strings
-- **Chilean RUT Generator**: Generate random Chilean RUTs with proper formatting and verification digits
-- **Bulk Generation**: Generate multiple UUIDs or RUTs at once
-- **Copy to Clipboard**: One-click copying of generated values
-- **Modern UI**: Beautiful gradient design with smooth animations
+- **UUID V4 Generator**: Generate random UUID V4 strings with automatic clipboard copying
+- **Chilean RUT Generator**: Generate random Chilean RUTs with both formatted (with dots) and unformatted versions
+- **Digital Signature Generator**: Create JWS (JSON Web Signature) using PS256 algorithm with certificate support
+- **One-Click Operation**: Combined generate and copy functionality for seamless workflow
+- **Modern UI**: Beautiful gradient design with smooth animations and responsive layout
 
 ## Installation
 
@@ -31,37 +31,82 @@ A Chrome extension that generates random UUID V4 and Chilean RUTs (Rol Único Tr
 ### Generating UUIDs
 
 1. Click the extension icon in your Chrome toolbar
-2. Click "Generate UUID" to create a new UUID V4
-3. Click "Copy UUID" to copy the generated UUID to your clipboard
+2. Click "Generate and Copy" to create a new UUID V4 and automatically copy it to clipboard
 
 ### Generating Chilean RUTs
 
 1. Click the extension icon in your Chrome toolbar
-2. Click "Generate RUT" to create a new Chilean RUT
-3. Click "Copy RUT" to copy the generated RUT to your clipboard
+2. Click "Generate and Copy Formatted" to create a RUT with dots (e.g., "12.345.678-9") and copy it
+3. Click "Generate and Copy No Dots" to create a RUT without dots (e.g., "123456789") and copy it
+4. Both outputs are displayed simultaneously for reference
 
-### Bulk Generation
+### Generating Digital Signatures
 
-1. Click the extension icon in your Chrome toolbar
-2. Set the desired quantity (1-100) in the "Quantity" field
-3. Click "Generate UUIDs" or "Generate RUTs" to create multiple values
-4. Click "Copy All" to copy all generated values to your clipboard
+1. Load your private key (PEM format) and certificate (PEM format)
+2. Enter or paste your JSON document
+3. Click "Generate and Copy" to create a JWS signature and automatically copy it to clipboard
+4. Optionally save certificates to Chrome storage for future use
 
-## File Structure
+## Local Development Setup
+
+### Prerequisites
+
+- Google Chrome browser
+- Node.js (for bundling dependencies)
+- Basic knowledge of HTML, CSS, and JavaScript
+
+### Initial Setup
+
+1. **Clone the repository**:
+   ```bash
+   git clone https://github.com/lileiva/random-generators.git
+   cd random-generators
+   ```
+
+2. **Install dependencies**:
+   ```bash
+   npm install
+   ```
+
+3. **Bundle the jose library** (if needed):
+   ```bash
+   node bundle.js
+   ```
+
+### Development Workflow
+
+1. **Make changes** to the source files:
+   - `popup.html` - Main interface
+   - `popup.css` - Styling
+   - `popup.js` - Functionality
+   - `manifest.json` - Extension configuration
+
+2. **Test changes**:
+   - Go to `chrome://extensions/`
+   - Click the refresh icon on the extension card
+   - Click the extension icon to test your changes
+
+3. **Reload extension** after each change:
+   - The extension automatically reloads when you refresh it
+   - No need to restart Chrome
+
+### File Structure
 
 ```
 random-generators/
-├── manifest.json          # Extension manifest
+├── manifest.json          # Extension manifest (Manifest V3)
 ├── popup.html            # Main popup interface
 ├── popup.css             # Styles for the popup
 ├── popup.js              # JavaScript functionality
+├── jose.min.js           # Bundled jose library for JWS signing
+├── bundle.js             # Build script for bundling dependencies
+├── package.json          # Node.js dependencies
+├── node_modules/         # Installed packages
 ├── icons/                # Extension icons
 │   ├── icon16.png        # 16x16 icon
 │   ├── icon48.png        # 48x48 icon
 │   ├── icon128.png       # 128x128 icon
-│   └── icon.svg          # SVG source icon
-├── generate_icons.html   # Icon generator (for development)
-├── create_icons.js       # Icon creation script
+│   └── icon.jpg          # Source icon
 └── README.md            # This file
 ```
 
@@ -80,6 +125,15 @@ The extension generates valid Chilean RUTs with:
 - Random 8-digit numbers (10,000,000 to 99,999,999)
 - Proper verification digit calculation using the Chilean algorithm
 - Correct formatting with dots and dash (e.g., `12.345.678-9`)
+- Unformatted version without dots (e.g., `123456789`)
+
+### Digital Signature Generation
+
+The extension creates JWS signatures using:
+- **Algorithm**: PS256 (RSASSA-PSS with SHA-256)
+- **Format**: Flattened JWS structure
+- **Certificate**: X.509 certificate in DER format (base64)
+- **Output**: `${protected}..${signature}` format for Duemint compatibility
 
 ### Verification Digit Algorithm
 
@@ -89,27 +143,36 @@ The extension generates valid Chilean RUTs with:
 4. Subtract remainder from 11
 5. If result is 11, use '0'; if 10, use 'K'; otherwise use the number
 
-## Development
+## Building and Deployment
 
-### Prerequisites
+### Local Build
 
-- Google Chrome browser
-- Basic knowledge of HTML, CSS, and JavaScript
+1. **Install dependencies**:
+   ```bash
+   npm install
+   ```
 
-### Local Development
+2. **Bundle jose library** (if needed):
+   ```bash
+   node bundle.js
+   ```
 
-1. Make changes to the source files
-2. Go to `chrome://extensions/`
-3. Click the refresh icon on the extension card
-4. Test your changes
+3. **Test locally**:
+   - Load as unpacked extension in Chrome
+   - Test all functionality
+   - Verify UI responsiveness
 
-### Building Icons
+### Production Deployment
 
-If you need to regenerate the icons:
+1. **Prepare files**:
+   - Ensure all dependencies are bundled
+   - Remove development files (bundle.js, package.json, node_modules)
+   - Verify manifest.json is production-ready
 
-1. Open `generate_icons.html` in a browser
-2. Right-click on each canvas and "Save image as..."
-3. Save as `icon16.png`, `icon48.png`, and `icon128.png` in the `icons/` folder
+2. **Package extension**:
+   - Zip the extension folder
+   - Submit to Chrome Web Store (if publishing publicly)
+   - Or distribute the zip file directly
 
 ## Troubleshooting
 
@@ -118,26 +181,62 @@ If you need to regenerate the icons:
 - Ensure all files are in the correct directory structure
 - Check that `manifest.json` is valid JSON
 - Verify that all referenced files exist
+- Check Chrome's developer console for errors
 
-### Icons Not Displaying
+### JWS Signing Issues
 
-- Replace the placeholder icon files with actual PNG images
-- Ensure icon files are the correct sizes (16x16, 48x48, 128x128)
-- Check that file paths in `manifest.json` are correct
+- Verify private key is in PKCS#8 format
+- Ensure certificate is in PEM format
+- Check that the jose library is properly bundled
+- Verify JSON document is valid
 
 ### Copy Function Not Working
 
 - Ensure the extension has the necessary permissions
 - Try refreshing the extension in `chrome://extensions/`
 - Check browser console for any JavaScript errors
+- Verify clipboard permissions are granted
+
+### UI Issues
+
+- Check that all CSS files are loading properly
+- Verify HTML structure is correct
+- Test on different screen sizes
+- Check Chrome extension popup dimensions
 
 ## Contributing
 
 1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
+2. Create a feature branch: `git checkout -b feature-name`
+3. Make your changes and test thoroughly
+4. Commit your changes: `git commit -m 'Add feature'`
+5. Push to the branch: `git push origin feature-name`
+6. Submit a pull request
+
+## Development Commands
+
+```bash
+# Initialize git repository
+git init
+
+# Add remote origin
+git remote add origin https://github.com/lileiva/random-generators.git
+
+# Install dependencies
+npm install
+
+# Bundle jose library
+node bundle.js
+
+# Add all files
+git add .
+
+# Commit changes
+git commit -m "Update extension with new features"
+
+# Push to GitHub
+git push -u origin main
+```
 
 ## License
 
@@ -147,15 +246,22 @@ This project is open source and available under the MIT License.
 
 If you encounter any issues or have questions, please:
 1. Check the troubleshooting section above
-2. Search for existing issues
+2. Search for existing issues on GitHub
 3. Create a new issue with detailed information
+4. Include Chrome version and extension version
 
 ## Changelog
+
+### Version 1.1
+- Added digital signature generation with JWS support
+- Combined generate and copy functionality into single buttons
+- Enhanced RUT generator with dual output (formatted and unformatted)
+- Improved UI with better button organization
+- Added certificate management and storage
 
 ### Version 1.0
 - Initial release
 - UUID V4 generation
 - Chilean RUT generation
-- Bulk generation feature
 - Copy to clipboard functionality
 - Modern UI design
