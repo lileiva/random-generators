@@ -159,6 +159,39 @@ h2 {
     border-color: #667eea;
 }
 
+.certificate-status {
+    font-size: 11px;
+    margin-top: 4px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: #f7fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.certificate-status.loaded {
+    background: #f0fff4;
+    border-color: #68d391;
+    color: #22543d;
+}
+
+.certificate-status.not-loaded {
+    background: #fff5f5;
+    border-color: #fc8181;
+    color: #742a2a;
+}
+
+.certificate-actions {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.certificate-actions .btn {
+    flex: 1;
+    font-size: 11px;
+    padding: 6px 8px;
+}
+
 .json-input-group {
     margin-bottom: 12px;
 }

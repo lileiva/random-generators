@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Random Generators</title>
     <link rel="stylesheet" href="popup.css">
+    <!-- Add jose library for JWS signing -->
+    <script src="jose.min.js"></script>
 </head>
 <body style="width: 400px; margin-left: auto; margin-right: auto;">
     <div class="container">
@@ -14,20 +16,25 @@
             <h2>UUID V4 Generator</h2>
             <div class="input-group">
                 <input type="text" id="uuid-output" readonly placeholder="Click generate to create a UUID">
-                <button id="generate-uuid" class="btn btn-primary">Generate UUID</button>
+                <button id="generate-uuid" class="btn btn-primary">Generate and Copy</button>
             </div>
-            <button id="copy-uuid" class="btn btn-secondary">Copy UUID</button>
         </div>
 
         <div class="generator-section">
             <h2>Chilean RUT Generator</h2>
             <div class="input-group">
-                <input type="text" id="rut-output" readonly placeholder="Click generate to create a RUT">
-                <button id="generate-rut" class="btn btn-primary">Generate RUT</button>
+                <label>Formatted RUT (with dots):</label>
+                <input type="text" id="rut-output-formatted" readonly placeholder="Click generate to create a RUT">
+            </div>
+            <div class="input-group">
+                <label>RUT without dots:</label>
+                <input type="text" id="rut-output-no-dots" readonly placeholder="Click generate to create a RUT">
             </div>
             <div class="button-group">
-                <button id="copy-rut" class="btn btn-secondary">Copy RUT</button>
-                <button id="copy-rut-no-dots" class="btn btn-secondary">Copy RUT (no dots)</button>
+              <button id="generate-rut" class="btn btn-primary">Generate and Copy Formatted</button>
+            </div>
+            <div class="button-group">
+              <button id="generate-rut-no-dots" class="btn btn-primary">Generate and Copy No Dots</button>
             </div>
         </div>
 
@@ -36,10 +43,16 @@
             <div class="file-upload-group">
                 <label for="private-key">Private Key (PEM):</label>
                 <input type="file" id="private-key" accept=".pem,.key" class="file-input">
+                <div class="certificate-status" id="private-key-status"></div>
             </div>
             <div class="file-upload-group">
                 <label for="certificate">Certificate (PEM):</label>
                 <input type="file" id="certificate" accept=".pem,.crt,.cer" class="file-input">
+                <div class="certificate-status" id="certificate-status"></div>
+            </div>
+            <div class="certificate-actions">
+                <button id="save-certificates" class="btn btn-secondary">Save Certificates</button>
+                <button id="clear-certificates" class="btn btn-secondary">Clear Certificates</button>
             </div>
             <div class="json-input-group">
                 <label for="json-document">JSON Document:</label>
@@ -79,11 +92,10 @@
   }
 }' rows="8"></textarea>
             </div>
-            <button id="generate-signature" class="btn btn-primary">Generate Signature</button>
+            <button id="generate-signature" class="btn btn-primary">Generate and Copy</button>
             <div class="signature-output-group">
                 <label for="signature-output">Signature:</label>
                 <input type="text" id="signature-output" readonly placeholder="Signature will appear here">
-                <button id="copy-signature" class="btn btn-secondary">Copy Signature</button>
             </div>
         </div>
     </div>

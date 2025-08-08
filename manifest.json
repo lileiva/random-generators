@@ -3,7 +3,7 @@
   "name": "Random Generators",
   "version": "1.0",
   "description": "Generate random UUID V4 and Chilean RUTs",
-  "permissions": ["activeTab"],
+  "permissions": ["activeTab", "storage"],
   "action": {
     "default_popup": "popup.html",
     "default_title": "Random Generators"

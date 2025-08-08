@@ -64,6 +64,45 @@ function removeDotsFromRUT(rutWithDots) {
     return rutWithDots.replace(/\./g, '');
 }
 
+// Save certificates to Chrome storage
+async function saveCertificates(privateKey, certificate) {
+    try {
+        await chrome.storage.local.set({
+            'privateKey': privateKey,
+            'certificate': certificate
+        });
+        showNotification('Certificates saved successfully!');
+    } catch (error) {
+        console.error('Error saving certificates:', error);
+        showNotification('Error saving certificates');
+    }
+}
+
+// Load certificates from Chrome storage
+async function loadCertificates() {
+    try {
+        const result = await chrome.storage.local.get(['privateKey', 'certificate']);
+        return {
+            privateKey: result.privateKey || '',
+            certificate: result.certificate || ''
+        };
+    } catch (error) {
+        console.error('Error loading certificates:', error);
+        return { privateKey: '', certificate: '' };
+    }
+}
+
+// Clear saved certificates
+async function clearCertificates() {
+    try {
+        await chrome.storage.local.remove(['privateKey', 'certificate']);
+        showNotification('Certificates cleared successfully!');
+    } catch (error) {
+        console.error('Error clearing certificates:', error);
+        showNotification('Error clearing certificates');
+    }
+}
+
 // Convert PEM to ArrayBuffer
 function pemToArrayBuffer(pem) {
     try {
@@ -92,7 +131,7 @@ function certificateToDer(certificatePem) {
     }
 }
 
-// Generate digital signature with JWS format
+// Generate digital signature with JWS format using jose library
 async function generateDigitalSignature(privateKeyPem, certificatePem, jsonDocument) {
     try {
         // Parse the JSON document
@@ -105,52 +144,34 @@ async function generateDigitalSignature(privateKeyPem, certificatePem, jsonDocum
         
         const documentString = JSON.stringify(document);
         
-        // Convert private key to CryptoKey
-        const privateKeyArrayBuffer = pemToArrayBuffer(privateKeyPem);
+        // Convert certificate to DER format (base64)
+        const derCertificate = certificateToDer(certificatePem);
+        
+        // Import the private key using jose library
         let privateKey;
         try {
-            privateKey = await crypto.subtle.importKey(
-                'pkcs8',
-                privateKeyArrayBuffer,
-                {
-                    name: 'RSASSA-PKCS1-v1_5',
-                    hash: 'SHA-256'
-                },
-                false,
-                ['sign']
-            );
+            privateKey = await jose.importPKCS8(privateKeyPem, 'PS256');
         } catch (error) {
             throw new Error('Invalid private key format: ' + error.message);
         }
         
-        // Convert certificate to DER format
-        const derCertificate = certificateToDer(certificatePem);
-        
         // Create the payload
         const payload = new TextEncoder().encode(documentString);
         
-        // Sign the payload
-        const signature = await crypto.subtle.sign(
-            'RSASSA-PKCS1-v1_5',
-            privateKey,
-            payload
-        );
-        
-        // Convert signature to base64
-        const signatureBase64 = btoa(String.fromCharCode(...new Uint8Array(signature)));
-        
-        // Create the JWS header
-        const header = {
-            alg: 'RS256',
-            b64: false,
-            crit: ['b64'],
-            x5c: [derCertificate]
-        };
-        
-        const headerBase64 = btoa(JSON.stringify(header));
+        // Create JWS using FlattenedSign
+        const jws = await new jose.FlattenedSign(new Uint8Array(payload))
+            .setProtectedHeader({
+                alg: 'PS256',
+                b64: false,
+                crit: ['b64'],
+                x5c: [derCertificate],
+            })
+            .sign(privateKey);
         
         // Return in the format: ${jws.protected}..${jws.signature}
-        return `${headerBase64}..${signatureBase64}`;
+        const duemintSignatureHeader = `${jws.protected}..${jws.signature}`;
+        
+        return duemintSignatureHeader;
     } catch (error) {
         console.error('Error generating signature:', error);
         throw new Error('Failed to generate signature: ' + error.message);
@@ -233,45 +254,57 @@ document.addEventListener('DOMContentLoaded', function() {
     // UUID generation
     const generateUuidBtn = document.getElementById('generate-uuid');
     const uuidOutput = document.getElementById('uuid-output');
-    const copyUuidBtn = document.getElementById('copy-uuid');
     
     generateUuidBtn.addEventListener('click', function() {
         const uuid = generateUUID();
         uuidOutput.value = uuid;
         uuidOutput.classList.add('generated');
         setTimeout(() => uuidOutput.classList.remove('generated'), 300);
-    });
-    
-    copyUuidBtn.addEventListener('click', function() {
-        if (uuidOutput.value) {
-            copyToClipboard(uuidOutput.value);
-        }
+        
+        // Automatically copy to clipboard
+        copyToClipboard(uuid);
     });
     
     // RUT generation
     const generateRutBtn = document.getElementById('generate-rut');
-    const rutOutput = document.getElementById('rut-output');
-    const copyRutBtn = document.getElementById('copy-rut');
-    const copyRutNoDotsBtn = document.getElementById('copy-rut-no-dots');
+    const generateRutNoDotsBtn = document.getElementById('generate-rut-no-dots');
+    const rutOutputFormatted = document.getElementById('rut-output-formatted');
+    const rutOutputNoDots = document.getElementById('rut-output-no-dots');
     
     generateRutBtn.addEventListener('click', function() {
         const rut = generateChileanRUT();
-        rutOutput.value = rut;
-        rutOutput.classList.add('generated');
-        setTimeout(() => rutOutput.classList.remove('generated'), 300);
+        const rutWithoutDots = removeDotsFromRUT(rut);
+        
+        rutOutputFormatted.value = rut;
+        rutOutputNoDots.value = rutWithoutDots;
+        
+        rutOutputFormatted.classList.add('generated');
+        rutOutputNoDots.classList.add('generated');
+        setTimeout(() => {
+            rutOutputFormatted.classList.remove('generated');
+            rutOutputNoDots.classList.remove('generated');
+        }, 300);
+        
+        // Automatically copy formatted RUT to clipboard
+        copyToClipboard(rut);
     });
     
-    copyRutBtn.addEventListener('click', function() {
-        if (rutOutput.value) {
-            copyToClipboard(rutOutput.value);
-        }
-    });
-    
-    copyRutNoDotsBtn.addEventListener('click', function() {
-        if (rutOutput.value) {
-            const rutWithoutDots = removeDotsFromRUT(rutOutput.value);
-            copyToClipboard(rutWithoutDots);
-        }
+    generateRutNoDotsBtn.addEventListener('click', function() {
+        const rut = generateChileanRUT();
+        const rutWithoutDots = removeDotsFromRUT(rut);
+        
+        rutOutputFormatted.value = rut;
+        rutOutputNoDots.value = rutWithoutDots;
+        
+        rutOutputFormatted.classList.add('generated');
+        rutOutputNoDots.classList.add('generated');
+        setTimeout(() => {
+            rutOutputFormatted.classList.remove('generated');
+            rutOutputNoDots.classList.remove('generated');
+        }, 300);
+        
+        // Automatically copy RUT without dots to clipboard
+        copyToClipboard(rutWithoutDots);
     });
     
     // Signature generation
@@ -280,10 +313,47 @@ document.addEventListener('DOMContentLoaded', function() {
     const jsonDocumentInput = document.getElementById('json-document');
     const generateSignatureBtn = document.getElementById('generate-signature');
     const signatureOutput = document.getElementById('signature-output');
-    const copySignatureBtn = document.getElementById('copy-signature');
+    const saveCertificatesBtn = document.getElementById('save-certificates');
+    const clearCertificatesBtn = document.getElementById('clear-certificates');
+    const privateKeyStatus = document.getElementById('private-key-status');
+    const certificateStatus = document.getElementById('certificate-status');
     
     let privateKeyContent = '';
     let certificateContent = '';
+    
+    // Load saved certificates on startup
+    async function initializeCertificates() {
+        try {
+            privateKeyStatus.textContent = 'Loading...';
+            certificateStatus.textContent = 'Loading...';
+            
+            const saved = await loadCertificates();
+            if (saved.privateKey) {
+                privateKeyContent = saved.privateKey;
+                privateKeyStatus.textContent = '✓ Private key loaded from storage';
+                privateKeyStatus.className = 'certificate-status loaded';
+            } else {
+                privateKeyStatus.textContent = 'No private key loaded';
+                privateKeyStatus.className = 'certificate-status not-loaded';
+            }
+            
+            if (saved.certificate) {
+                certificateContent = saved.certificate;
+                certificateStatus.textContent = '✓ Certificate loaded from storage';
+                certificateStatus.className = 'certificate-status loaded';
+            } else {
+                certificateStatus.textContent = 'No certificate loaded';
+                certificateStatus.className = 'certificate-status loaded';
+            }
+        } catch (error) {
+            console.error('Error loading certificates:', error);
+            privateKeyStatus.textContent = 'Error loading private key';
+            certificateStatus.textContent = 'Error loading certificate';
+        }
+    }
+    
+    // Initialize certificates when page loads
+    initializeCertificates();
     
     privateKeyInput.addEventListener('change', function(event) {
         const file = event.target.files[0];
@@ -291,6 +361,8 @@ document.addEventListener('DOMContentLoaded', function() {
             const reader = new FileReader();
             reader.onload = function(e) {
                 privateKeyContent = e.target.result;
+                privateKeyStatus.textContent = '✓ Private key loaded from file';
+                privateKeyStatus.className = 'certificate-status loaded';
             };
             reader.readAsText(file);
         }
@@ -302,18 +374,40 @@ document.addEventListener('DOMContentLoaded', function() {
             const reader = new FileReader();
             reader.onload = function(e) {
                 certificateContent = e.target.result;
+                certificateStatus.textContent = '✓ Certificate loaded from file';
+                certificateStatus.className = 'certificate-status loaded';
             };
             reader.readAsText(file);
         }
     });
     
+    saveCertificatesBtn.addEventListener('click', async function() {
+        if (!privateKeyContent || !certificateContent) {
+            showNotification('Please load both private key and certificate before saving');
+            return;
+        }
+        await saveCertificates(privateKeyContent, certificateContent);
+    });
+    
+    clearCertificatesBtn.addEventListener('click', async function() {
+        await clearCertificates();
+        privateKeyContent = '';
+        certificateContent = '';
+        privateKeyStatus.textContent = 'No private key loaded';
+        privateKeyStatus.className = 'certificate-status not-loaded';
+        certificateStatus.textContent = 'No certificate loaded';
+        certificateStatus.className = 'certificate-status not-loaded';
+        privateKeyInput.value = '';
+        certificateInput.value = '';
+    });
+    
     generateSignatureBtn.addEventListener('click', async function() {
         if (!privateKeyContent) {
-            showNotification('Please select a private key file');
+            showNotification('Please select a private key file or load from storage');
             return;
         }
         if (!certificateContent) {
-            showNotification('Please select a certificate file');
+            showNotification('Please select a certificate file or load from storage');
             return;
         }
         if (!jsonDocumentInput.value.trim()) {
@@ -335,18 +429,15 @@ document.addEventListener('DOMContentLoaded', function() {
             signatureOutput.classList.add('generated');
             setTimeout(() => signatureOutput.classList.remove('generated'), 300);
             
-            showNotification('Signature generated successfully!');
+            // Automatically copy signature to clipboard
+            copyToClipboard(signature);
+            
+            showNotification('Signature generated and copied to clipboard!');
         } catch (error) {
             showNotification('Error: ' + error.message);
         } finally {
             generateSignatureBtn.disabled = false;
-            generateSignatureBtn.textContent = 'Generate Signature';
-        }
-    });
-    
-    copySignatureBtn.addEventListener('click', function() {
-        if (signatureOutput.value) {
-            copyToClipboard(signatureOutput.value);
+            generateSignatureBtn.textContent = 'Generate and Copy';
         }
     });
     
